@@ -129,9 +129,9 @@ This starts the bot and PostgreSQL. The compose file sets `POSTGRES_SSL=false` a
 
 ### Music
 
-Music uses [Lavalink v4](https://github.com/lavalink-devs/Lavalink) via [Riffy](https://github.com/riffy-rb/riffy), similar to [Musicify](https://github.com/codebymitch/Musicify).
+Music uses [Lavalink v4](https://github.com/lavalink-devs/Lavalink) via [Riffy](https://github.com/riffy-rb/riffy), similar to [Musicify](https://github.com/codebymitch/Musicify). `/play` tries the free, read-only [Audius API](https://docs.audius.co/api/) first and streams supported tracks through Lavalink's HTTP source. If Audius has no playable match, the bot falls back to the configured Lavalink search platform (YouTube Music by default). An Audius API key is optional; read-only search and streaming are available without one. Add `AUDIUS_API_KEY` only if you create a free key for higher limits.
 
-1. By default, the bot loads multiple public v4 SSL nodes from [`lavalink/nodes.json`](lavalink/nodes.json) (sourced from [lavalink.darrennathanael.com](https://lavalink.darrennathanael.com/SSL/Lavalink-SSL/)). Edit that file to add or remove nodes.
+1. By default, the bot loads multiple public v4 SSL nodes from [`lavalink/nodes.json`](lavalink/nodes.json) (sourced from [lavalink.darrennathanael.com](https://lavalink.darrennathanael.com/SSL/Lavalink-SSL/)). Edit that file to add or remove nodes. Audius playback requires the selected Lavalink node to support the HTTP source; if it does not, playback automatically falls back to the configured search platform.
 2. To self-host Lavalink instead, run `docker compose --profile local-lavalink up -d` and set single-node env vars in `.env`:
    ```env
    LAVALINK_HOST=lavalink
