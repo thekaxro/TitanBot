@@ -13,7 +13,7 @@ import {
     getQueuePageSize,
 } from './musicEmbeds.js';
 import { refreshPlayerMessage } from './playerHandler.js';
-import { searchAudiusTrack, getAudiusStreamUrl, applyAudiusMetadata } from './audiusApi.js';
+import { searchJioSaavnTrack, applyJioSaavnMetadata } from './jiosaavnApi.js';
 
 const YOUTUBE_URL_PATTERN = /(?:youtube\.com|youtu\.be)/i;
 const PLAYER_CONNECT_TIMEOUT_MS = 12_000;
@@ -208,29 +208,27 @@ export async function playQuery(client, interaction, query) {
     const { player, guildData } = await ensurePlayer(client, interaction);
 
     let result = null;
-    let audiusTrack = null;
+    let jioSaavnTrack = null;
 
-    // Audius is tried first because it offers a public catalogue and playable
-    // stream URLs. If the API, track, or Lavalink HTTP source is unavailable,
-    // retain the existing YouTube Music/Lavalink search as a seamless fallback.
+    // Try JioSaavn first. Its community-maintained API returns direct audio
+    // URLs; Lavalink must have HTTP source support to play them. If the API,
+    // stream, or node fails, keep the existing YouTube Music search fallback.
     try {
-        audiusTrack = await searchAudiusTrack(query);
-        if (audiusTrack) {
-            const streamUrl = await getAudiusStreamUrl(audiusTrack.id);
-            if (streamUrl) {
-                const audiusResult = await client.riffy.resolve({
-                    query: streamUrl,
-                    requester: interaction.user,
-                });
+        jioSaavnTrack = await searchJioSaavnTrack(query);
+        if (jioSaavnTrack?.audioUrl) {
+            const jioSaavnResult = await client.riffy.resolve({
+                query: jioSaavnTrack.audioUrl,
+                requester: interaction.user,
+            });
 
-                if (Array.isArray(audiusResult?.tracks) && audiusResult.tracks.length > 0) {
-                    result = audiusResult;
-                    applyAudiusMetadata(result.tracks[0], audiusTrack);
-                }
+            if (Array.isArray(jioSaavnResult?.tracks) && jioSaavnResult.tracks.length > 0) {
+                result = jioSaavnResult;
+                applyJioSaavnMetadata(result.tracks[0], jioSaavnTrack);
             }
         }
     } catch {
-        // A failed Audius request should not take down music playback.
+        // A failed JioSaavn request or an unsupported HTTP stream must not
+        // take down playback; use the configured Lavalink search platform.
         result = null;
     }
 
