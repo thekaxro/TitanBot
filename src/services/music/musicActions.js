@@ -13,6 +13,7 @@ import {
     getQueuePageSize,
 } from './musicEmbeds.js';
 import { refreshPlayerMessage } from './playerHandler.js';
+import { searchAudiusTrack, getAudiusStreamUrl, applyAudiusMetadata } from './audiusApi.js';
 
 const YOUTUBE_URL_PATTERN = /(?:youtube\.com|youtu\.be)/i;
 const PLAYER_CONNECT_TIMEOUT_MS = 12_000;
@@ -206,10 +207,39 @@ export async function playQuery(client, interaction, query) {
 
     const { player, guildData } = await ensurePlayer(client, interaction);
 
-    const result = await client.riffy.resolve({
-        query,
-        requester: interaction.user,
-    });
+    let result = null;
+    let audiusTrack = null;
+
+    // Audius is tried first because it offers a public catalogue and playable
+    // stream URLs. If the API, track, or Lavalink HTTP source is unavailable,
+    // retain the existing YouTube Music/Lavalink search as a seamless fallback.
+    try {
+        audiusTrack = await searchAudiusTrack(query);
+        if (audiusTrack) {
+            const streamUrl = await getAudiusStreamUrl(audiusTrack.id);
+            if (streamUrl) {
+                const audiusResult = await client.riffy.resolve({
+                    query: streamUrl,
+                    requester: interaction.user,
+                });
+
+                if (Array.isArray(audiusResult?.tracks) && audiusResult.tracks.length > 0) {
+                    result = audiusResult;
+                    applyAudiusMetadata(result.tracks[0], audiusTrack);
+                }
+            }
+        }
+    } catch {
+        // A failed Audius request should not take down music playback.
+        result = null;
+    }
+
+    if (!result) {
+        result = await client.riffy.resolve({
+            query,
+            requester: interaction.user,
+        });
+    }
 
     const { loadType, tracks, playlistInfo } = result;
 
